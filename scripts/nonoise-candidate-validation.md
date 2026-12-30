@@ -26,7 +26,8 @@ permissions on the sidecar. Candidate archives contain root `haft`, `runtimes`,
 Native CI smoke executes the extracted candidate and checks version and source
 commit. Fresh and prior-version repositories have isolated HOME/XDG directories
 and Git configuration. Both install local Claude and Codex integrations; both
-installed h-decide skill projections must describe creation before linking.
+installed h-decide skill projections must describe creation before linking; installed
+h-verify projections must retain create-first recovery and the MCP binding guard.
 The prior-version repository creates one synthetic decision, then candidate
 `init` must preserve the exact decision bytes and record count. The shared
 supersession fixture checks creation, missing/invalid successor failures,
@@ -34,7 +35,8 @@ replacement creation, exact supersedes lineage/status, and retry without a
 third record. The existing released fixture retains its original pinned digest
 as its default; only the candidate caller supplies an explicit digest after
 checking candidate version/source identity. No duplicate CLI response parser
-was introduced. No h-decide or h-verify carrier was edited.
+was introduced. Source fix `75ecba4` is incorporated locally as `da8a978`,
+including all canonical/Pi h-decide and h-verify recovery fixes.
 
 Each matrix artifact contains one archive and its actual SHA256 row. The
 aggregate job requires exactly the three NONoise archive names, verifies all
@@ -45,10 +47,11 @@ manual dispatch, or default-branch change is included.
 
 ## Locally verified, offline (2026-12-30)
 
-- `python3 scripts/test-nonoise-candidate.py`: five tests pass. Checks missing,
+- `python3 scripts/test-nonoise-candidate.py`: seven tests pass. Checks missing,
   duplicate, malformed and incorrect checksum rows; exact manifest assets;
   tampering and extra/missing archives; safe extraction; sidecar-only copying;
-  and workflow event/permission boundaries. Archives here are synthetic test
+  optimization rejection in both smoke scripts; the unchanged `.1` fixed pin;
+  and workflow event/permission boundaries with Go tests preceding build. Archives here are synthetic test
   bytes, not built Haft artifacts.
 - PyYAML BaseLoader parses the workflow; push branch, read-only permissions,
   three-entry matrix, and manifest dependency assertions pass.
@@ -59,9 +62,27 @@ manual dispatch, or default-branch change is included.
 
 ## Evidence still required from CI
 
-Go is unavailable locally. No native build, prior release download/checksum,
+Go is unavailable on this worktree's PATH. No native build, prior release download/checksum,
 actual candidate archive extraction, native CLI smoke, upgrade preservation,
 runner execution, or GitHub artifact transfer has run. The offline checks do
 not establish installed candidate readiness or release authority. CI failures
-must be resolved before relying on its bundle. The separate h-verify work is
-not part of this source candidate until incorporated by the operator.
+must be resolved before relying on its bundle. Native source tests passed in the
+source-fix worktree as recorded in `decision-supersession-validation.md`; they
+have not been rerun locally against this integrated candidate. Candidate build
+and runtime validation will be performed independently.
+
+## Local integration checks
+
+The workflow still triggers only on pushes to `ci/nonoise2-release-candidate`,
+uses three native runners, checks out the exact event SHA, and produces only
+artifacts with read-only permissions. Each native job now runs uncached targeted
+Go routing, manual binding, MCP rejection, CLI supersession, and adapter parity
+tests before building that same source SHA. Both Python smoke modules fail
+closed under optimized Python. Safe extraction, prior `.1` upgrade preservation,
+full exact-ID terminal/current lineage checks, and all manifest checks remain.
+Report-only local home paths were replaced with `<fixture-directory>`.
+
+Offline unit tests, canonical/Pi static parity, YAML structure validation,
+`bash -n` for every workflow shell block, Python compilation, and whitespace
+checks pass. No local network request, global configuration change, or live
+project-memory mutation was used for this integration.

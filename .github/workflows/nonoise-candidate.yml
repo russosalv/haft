@@ -55,6 +55,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - name: Test exact candidate routing, binding, and CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          go test ./internal/cli -count=1 -run 'Test(DecisionSupersessionRouting|RunDecisionSupersede|DecisionSupersedeCommand|HDecideSkill|DecisionArtifactCreate|DecisionOperatorRequest|ArtifactCommandHasNoDecisionResumeSurface|NonManualDecisionRecordWrites|DispatchToolRejectsMCPBinding|MCPBindingGate|BindingSurfaceInventory|AuthorityBoundaryCarrier|ArtifactCreateCLI|ManualDecisionBindingInput|CurrentStandardSkillProjections|CurrentSkillRewriteRegistry)'
+          python3 scripts/test-decision-supersession.py
+          python3 scripts/test-nonoise-candidate.py
       - name: Build native candidate
         shell: bash
         run: |

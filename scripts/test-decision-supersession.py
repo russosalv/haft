@@ -14,6 +14,9 @@ import subprocess
 import sys
 import tempfile
 
+if not __debug__:
+    raise SystemExit("Python optimization disables required safety assertions; run without -O/PYTHONOPTIMIZE")
+
 PIN = "80223b4f3601c8ed5f6617ace2ab6360b207c96eab4ef8052089138fa6950638"
 ROOT = Path(__file__).resolve().parents[1]
 CARRIERS = ["internal/cli/skill/h-decide/SKILL.md",

@@ -11,6 +11,9 @@ import subprocess
 import tarfile
 import tempfile
 
+if not __debug__:
+    raise SystemExit("Python optimization disables required safety assertions; run without -O/PYTHONOPTIMIZE")
+
 ASSETS = ('haft-linux-amd64.tar.gz', 'haft-linux-arm64.tar.gz', 'haft-darwin-arm64.tar.gz')
 VERSION = '9.1.1-nonoise.2'
 
@@ -64,6 +67,13 @@ def smoke(binary, prior, sha):
                 text = path.read_text()
                 section = text.split('## Replacing an existing decision\n', 1)[1]
                 assert section.index('create it once') < section.index('haft decision supersede')
+                assert 'If recovery is ambiguous' in section
+                verify = (repo / host / 'skills/h-verify/SKILL.md').read_text()
+                assert 'haft_refresh(action="supersede"' not in verify
+                replacement = verify.split('## Replacement after verification\n', 1)[1]
+                for marker in ('create the replacement first', 'Never retry',
+                               'terminal or otherwise noncurrent', 'operator_confirmation_required'):
+                    assert marker in replacement, (host, marker)
         for upgrade in (False, True):
             repo = base / ('upgrade' if upgrade else 'fresh')
             repo.mkdir()

@@ -14,14 +14,14 @@ fail-closed authority, and link-only recovery remain required.
 
 - `git branch --show-current`: `fix/decision-supersession-order`.
 - `git rev-parse --short HEAD` before edits: `74b9e6c`; initial worktree clean.
-- `sha256sum /home/russosalv/Dev/haft-fixture-20261229.M6uLrJ/haft`:
+- `sha256sum <fixture-directory>/haft`:
   `80223b4f3601c8ed5f6617ace2ab6360b207c96eab4ef8052089138fa6950638`.
 - Pinned released binary `decision supersede --help`, `init --help`,
   `serve --help`, and `interface decision.decide --json`: exit 0. Supersede
   requires existing current records and a reason; it has no MCP alias.
 - `python3 scripts/test-decision-supersession.py`: exit 0, static canonical/Pi
   ordering, authority, failure recovery, and procedure parity assertions pass.
-- `python3 -u scripts/test-decision-supersession.py /home/russosalv/Dev/haft-fixture-20261229.M6uLrJ/haft`:
+- `python3 -u scripts/test-decision-supersession.py <fixture-directory>/haft`:
   released fixture passes. It uses a new disposable git repository, isolated
   HOME/XDG directories and environment, core-only init, and fixture-local stdio
   MCP read-only exact lookups/listing. It never connects to live MCP.

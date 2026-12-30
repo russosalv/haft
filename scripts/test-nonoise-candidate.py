@@ -81,12 +81,30 @@ class CandidateTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     c.extract(archive, d / 'extracted')
 
+    def test_smoke_scripts_reject_optimization(self):
+        for name in ('smoke-nonoise-candidate.py', 'test-decision-supersession.py'):
+            for flag in ('-O', '-OO'):
+                p = subprocess.run([sys.executable, flag, str(Path(__file__).with_name(name))],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn('optimization disables required safety assertions', p.stderr)
+
+    def test_released_fixture_keeps_fixed_pin(self):
+        spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-decision-supersession.py'))
+        fixture = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixture)
+        pin = '80223b4f3601c8ed5f6617ace2ab6360b207c96eab4ef8052089138fa6950638'
+        self.assertEqual(fixture.PIN, pin)
+        self.assertEqual(fixture.fixture.__kwdefaults__['expected_sha256'], pin)
+
     def test_workflow_boundaries(self):
         text = (Path(__file__).resolve().parents[1] / '.github/workflows/nonoise-candidate.yml').read_text()
         for forbidden in ('workflow_dispatch', 'contents: write', 'secrets.', 'github.token',
                           'GH_TOKEN', 'gh release', '--recursive', 'submodules: true'):
             self.assertNotIn(forbidden, text)
-        for required in ('branches: [ci/nonoise2-release-candidate]', 'contents: read',
+        self.assertLess(text.index('go test ./internal/cli'), text.index('- name: Build native candidate'))
+        for required in ('-count=1', 'Test(DecisionSupersessionRouting', 'ArtifactCreateCLI',
+                         'DispatchToolRejectsMCPBinding', 'branches: [ci/nonoise2-release-candidate]', 'contents: read',
                          'ubuntu-latest', 'ubuntu-24.04-arm', 'macos-latest',
                          'git submodule update --init -- data/FPF', 'CGO_ENABLED:',
                          'ref: ${{ github.sha }}', 'persist-credentials: false'):

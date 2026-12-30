@@ -25,17 +25,31 @@ def static_checks():
     sections = []
     for name in CARRIERS:
         text = (ROOT / name).read_text()
-        assert 'haft_refresh(action="supersede"' not in text, name
         assert 'superseding it first' not in text, name
         section = text.split('## Replacing an existing decision\n', 1)[1].split('\n## ', 1)[0].strip()
         sections.append(section)
         assert section.index('create it once') < section.index('haft decision supersede')
         for marker in ['exact returned', 'leave the old record untouched',
                        'never recreate', 'conflicting terminal', 'read-only',
-                       'no execution authority', 'no MCP alias']:
+                       'no execution authority', 'no MCP alias', 'Uncertain output or partial mutation',
+                       'If recovery is ambiguous', 'receipt alone is insufficient',
+                       'only then correct', 'never match by', 'report partial state']:
             assert marker in section, (name, marker)
     assert len(set(sections)) == 1, 'canonical/Pi route drift'
-    print('PASS static canonical/Pi routing parity')
+    verify_sections = []
+    for name in ['internal/cli/skill/h-verify/SKILL.md',
+                 'packages/haft-pi/skills/h-verify/SKILL.md',
+                 'packages/haft-pi/prompts/h-verify.md']:
+        text = (ROOT / name).read_text()
+        assert 'haft_refresh(action="supersede"' not in text, name
+        section = text.split('## Replacement after verification\n', 1)[1].split('\n## ', 1)[0].strip()
+        verify_sections.append(section)
+        for marker in ['measure', 'terminal or otherwise noncurrent', 'create no new record',
+                       'create the replacement first', 'Never retry', 'by recency',
+                       'partial state', 'operator_confirmation_required']:
+            assert marker in section, (name, marker)
+    assert len(set(verify_sections)) == 1, 'canonical/Pi verify route drift'
+    print('PASS static canonical/Pi decide and verify routing parity')
 
 
 def fixture(binary, *, expected_sha256=PIN):

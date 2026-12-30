@@ -55,32 +55,50 @@ or grant a WorkCommission.
 
 Only a direct, explicit operator request for the exact replacement and scope
 allows this route; these instructions do not authorize automatic mutations or
-Work. Read the exact old record and any existing successor first. If the old
-record is already superseded by the same successor, treat the request as
-complete only after read-only verification; stop on a conflicting terminal
-state.
+Work. Resolve and read the exact old DecisionRecord first and require it to be
+current (`active` or `refresh_due`). Read an existing successor only if supplied
+by the operator or recovered from a prior attempt. Do not require a successor
+before creating one. A conflicting terminal or other noncurrent old record
+stops this operation: report the exact IDs and state, without creating a record
+or attempting a workaround. An already superseded old record is complete only
+if independent read-only checks confirm the expected same successor and lineage;
+terminal old state with missing expected link is partial state: report, no mutate.
 
 For a replacement that needs a new DecisionRecord, create it once through the
-approved `decision.decide` effect sink above, then validate the exact returned
-ID as the intended current DecisionRecord. Never invent an ID. Only after
-successful creation and validation, link the existing records through the
-manual CLI boundary with the specific old ID, returned new ID, and operator
-reason:
+approved `decision.decide` effect sink above, then validate the exact returned new ID
+as the intended current DecisionRecord in the reviewed scope. Never
+invent an ID. If creation is explicitly rejected with no record created,
+leave the old record untouched; only then correct the rejected input and retry.
+Uncertain output or partial mutation must never trigger a blind create retry.
+Recover exact identity through supported read-only artifact lookup/list within
+the reviewed scope, checking the intended content and identity; never match by
+recency. If recovery is ambiguous, stop and report. Preserve any recovered new
+ID; never recreate a replacement that may already exist.
+
+Only after successful creation or exact recovery and validation, link the
+existing records through the manual CLI boundary with the specific old ID,
+validated new ID, and operator reason:
 
 ```text
 haft decision supersede <old-id> --new <returned-new-id> --reason "<specific reason>" --json
 ```
 
-Both records must be current (`active` or `refresh_due`) before linking. There
-is no MCP alias for this command; do not use `haft_refresh` or probe unknown
-capabilities. Verify the exact old record is terminal `superseded`, the exact
+Re-read both exact records before linking: both must still be current (`active`
+or `refresh_due`). There is no MCP alias for this command. The separate
+`haft_refresh(action="supersede")` handler exists, but MCP dispatch blocks it
+with `operator_confirmation_required`; do not use it as this route or probe
+unknown capabilities.
+
+Independently verify the exact old record is terminal `superseded`, the exact
 successor remains current, and lineage points from that successor to the old
 record with `supersedes`, using read-only
-`haft_query(action="related", artifact_ref="<exact-id>")` for each ID.
+`haft_query(action="related", artifact_ref="<exact-id>")` for each ID. A command
+receipt alone is insufficient. If terminal old state lacks the expected link,
+report partial state and exact IDs without mutation.
 
-If creation fails, leave the old record untouched. If linking fails, preserve
-the returned new ID and report the unresolved two records. Recover by inspecting
-those exact IDs and retrying only the link when both are valid; never recreate
-the replacement. An already-linked same successor requires only read-only
-verification, not another mutation. A conflicting terminal state stops this
-operation. This route grants no execution authority.
+If linking fails or its outcome is uncertain, preserve the returned or recovered
+new ID and inspect both exact IDs and lineage read-only. Retry only the link
+when both are current and the expected link is absent; never recreate the
+replacement. An already-linked same successor requires only independent
+read-only verification, not another mutation. A conflicting terminal state
+stops this operation. This route grants no execution authority.

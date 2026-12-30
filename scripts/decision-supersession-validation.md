@@ -52,3 +52,43 @@ and candidate equality to current origin/main; its public-carrier check reads
 tracked governance carriers and archives them. Those release checks were not
 run under this task's prohibition on source `.haft` access. This branch and the
 fixture results are not release approval or installed candidate evidence.
+
+## Follow-up correction on d5895f1 (2026-12-30)
+
+The earlier “no MCP alias” wording means no MCP alias for the manual CLI
+command. A separate refresh supersede handler exists; the binding inventory
+and dispatch tests establish that MCP dispatch rejects it with
+`operator_confirmation_required` before invoking the handler. No runtime code
+is changed here.
+
+Canonical and Pi replacement sections now have exact text parity for each of
+h-decide and h-verify. Verification retains evidence and measure writes, but
+requires a fresh exact-state read after measure and stops if old is noncurrent.
+Creation recovery distinguishes explicit rejection without creation from
+uncertain output or partial mutation. Uncertainty requires supported read-only
+identity recovery within reviewed scope, never recency matching or blind retry.
+Terminal/current state and successor-to-old lineage are independently checked;
+terminal old with missing expected link is reported without mutation.
+
+The focused native suite is run offline using the supplied local Go toolchain
+and predownloaded module cache. The requested .git build-cache environment
+became read-only on a subsequent invocation; the rerun uses isolated /tmp
+GOCACHE, GOPATH, HOME and XDG_CONFIG_HOME instead. GOROOT and GOMODCACHE remain
+the supplied .git paths, with GOTOOLCHAIN=local and GOPROXY=off.
+
+Regression assertions exercise carrier procedure text and generated adapter
+parity, not an autonomous agent executing uncertain network responses. The
+released fixture exercises real CLI state transitions in disposable storage;
+it is not a rebuilt-candidate runtime or release-readiness test. Historical
+results above are preserved and do not describe the follow-up's native result.
+
+Follow-up results:
+- Requested focused `go test -p 2 ./internal/cli -run` selection (supersede,
+  no-MCP-alias, host-routed protocol, routing, and dispatch binding rejection),
+  `-count=1`: PASS with temporary writable caches/home (3.435s).
+- Pinned released fixture: PASS, exact old `dec-20261230-c7c2d9e7` and successor
+  `dec-20261230-83020815`, independently recovered terminal/current status and
+  lineage; rejection safety and no duplicate records verified. These IDs existed
+  only inside the deleted disposable fixture repository.
+- Static canonical/Pi h-decide and h-verify procedure parity: PASS.
+- `git diff --check`: PASS.

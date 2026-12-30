@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [9.1.1-nonoise.2] — Candidate notes — 2026-12-30
+
+- Align canonical and Pi h-decide/h-verify replacement guidance with create-first
+  decision binding and manual CLI linking; MCP supersede remains dispatch-blocked.
+- Clarify exact identity recovery after uncertain creation, terminal-state stops
+  after measurement, and independent state and lineage verification. Preserve
+  evidence and measurement writes in h-verify. No runtime behavior changes.
+- Add carrier parity and recovery regressions and repeat isolated released-binary
+  validation. These notes do not declare a release or installed candidate readiness.
+
 ## [9.1.1-nonoise.1] — 2026-10-16
 
 Temporary nonoise fork of v9.1.0 addressing

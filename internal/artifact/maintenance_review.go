@@ -479,7 +479,7 @@ func maintenanceJudgmentSuggestedCommands(task MaintenanceTask, class maintenanc
 		return []string{
 			fmt.Sprintf(`haft_decision(action="baseline", decision_ref="%s") # only after operator approves drift as benign`, task.DecisionRef),
 			fmt.Sprintf(`haft_refresh(action="reopen", artifact_ref="%s", reason="material drift after judgment review")`, task.DecisionRef),
-			fmt.Sprintf(`haft_refresh(action="supersede", artifact_ref="%s", new_artifact_ref="dec-...", reason="decision replaced after judgment review")`, task.DecisionRef),
+			fmt.Sprintf(`Only on a direct, explicit operator request for the exact replacement and scope: follow h-decide "Replacing an existing decision"; resolve and read exact old ID %q and require it current; create the replacement first and validate its exact returned new ID, then use manual CLI supersession and independently verify both records and lineage.`, task.DecisionRef),
 		}
 	case JudgmentRecommendationVerifyClaim, JudgmentRecommendationRefreshEvidence:
 		if task.ClaimID != "" {
@@ -495,7 +495,7 @@ func maintenanceJudgmentSuggestedCommands(task MaintenanceTask, class maintenanc
 	case JudgmentRecommendationReopenOrSupersede:
 		return []string{
 			fmt.Sprintf(`haft_refresh(action="reopen", artifact_ref="%s", reason="R_eff degraded after judgment review")`, task.DecisionRef),
-			fmt.Sprintf(`haft_refresh(action="supersede", artifact_ref="%s", new_artifact_ref="dec-...", reason="stale/degraded decision replaced")`, task.DecisionRef),
+			fmt.Sprintf(`Only on a direct, explicit operator request for the exact replacement and scope: follow h-decide "Replacing an existing decision"; resolve and read exact old ID %q and require it current; create the replacement first and validate its exact returned new ID, then use manual CLI supersession and independently verify both records and lineage.`, task.DecisionRef),
 		}
 	default:
 		return []string{fmt.Sprintf(`haft_refresh(action="scan", verbose=true) # inspect %s before choosing a mutation`, task.DecisionRef)}

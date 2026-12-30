@@ -13,6 +13,7 @@ import selectors
 import subprocess
 import sys
 import tempfile
+import time
 
 if not __debug__:
     raise SystemExit("Python optimization disables required safety assertions; run without -O/PYTHONOPTIMIZE")
@@ -55,12 +56,70 @@ def static_checks():
     print('PASS static canonical/Pi decide and verify routing parity')
 
 
+# Fixture-local stdio only; callers supply disposable repo and isolated environment.
+def query(binary, repo, env, arguments):
+    with tempfile.TemporaryFile(mode='w+') as errors:
+        server = subprocess.Popen([str(binary), 'serve', '--project-root', str(repo)],
+                                  cwd=repo, env=env, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=errors)
+        seq = 0
+        pending = b''
+        def rpc(method, params):
+            nonlocal seq, pending
+            seq += 1
+            server.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': seq,
+                                           'method': method, 'params': params}).encode() + b'\n')
+            server.stdin.flush()
+            deadline = time.monotonic() + 30
+            with selectors.DefaultSelector() as sel:
+                sel.register(server.stdout, selectors.EVENT_READ)
+                while True:
+                    while b'\n' not in pending:
+                        remaining = deadline - time.monotonic()
+                        assert remaining > 0 and sel.select(remaining), 'fixture MCP timeout'
+                        chunk = os.read(server.stdout.fileno(), 65536)
+                        assert chunk, 'fixture MCP exited'
+                        pending += chunk
+                    line, pending = pending.split(b'\n', 1)
+                    response = json.loads(line)
+                    if response.get('id') == seq:
+                        assert 'error' not in response, response
+                        return response['result']
+
+        try:
+            rpc('initialize', {'protocolVersion': '2024-11-05', 'capabilities': {},
+                               'clientInfo': {'name': 'isolated-regression', 'version': '1'}})
+            server.stdin.write(json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}).encode() + b'\n')
+            server.stdin.flush()
+            result = rpc('tools/call', {'name': 'haft_query', 'arguments':
+                         arguments})
+            assert not result.get('isError'), result
+            text = '\n'.join(c['text'] for c in result['content'] if c['type'] == 'text')
+            return text
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=10)
+            finally:
+                server.stdin.close()
+                server.stdout.close()
+
+
+def read_decision(binary, repo, env, ref):
+    a = json.loads(query(binary, repo, env, {'action': 'related', 'artifact_ref': ref}))['artifact']
+    assert a['id'] == ref and a['kind'] == 'DecisionRecord', a
+    return a
+
+
 def fixture(binary, *, expected_sha256=PIN):
     assert binary.is_absolute() and binary.is_file()
     assert re.fullmatch(r'[0-9a-f]{64}', expected_sha256), 'invalid expected digest'
     assert hashlib.sha256(binary.read_bytes()).hexdigest() == expected_sha256, 'wrong binary'
     with tempfile.TemporaryDirectory(prefix='haft-supersession-') as tmp:
-        base = Path(tmp)
+        base = Path(tmp).resolve()
         repo = base / 'repo'
         repo.mkdir()
         # Construct rather than inherit environment: no real home, host config,
@@ -108,45 +167,11 @@ def fixture(binary, *, expected_sha256=PIN):
                 assert re.fullmatch(r'dec-[A-Za-z0-9-]+', result['id'])
                 return result['id']
 
-        # Only a fixture-local stdio server; all MCP calls below are read-only.
-        def query(arguments):
-            with tempfile.TemporaryFile(mode='w+') as errors:
-                server = subprocess.Popen([str(binary), 'serve', '--project-root', str(repo)],
-                                          cwd=repo, env=env, stdin=subprocess.PIPE,
-                                          stdout=subprocess.PIPE, stderr=errors, text=True)
-                seq = 0
-                def rpc(method, params):
-                    nonlocal seq
-                    seq += 1
-                    server.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': seq,
-                                                   'method': method, 'params': params}) + '\n')
-                    server.stdin.flush()
-                    with selectors.DefaultSelector() as sel:
-                        sel.register(server.stdout, selectors.EVENT_READ)
-                        while True:
-                            assert sel.select(30), 'fixture MCP timeout'
-                            line = server.stdout.readline()
-                            assert line, 'fixture MCP exited'
-                            response = json.loads(line)
-                            if response.get('id') == seq:
-                                assert 'error' not in response, response
-                                return response['result']
-                try:
-                    rpc('initialize', {'protocolVersion': '2024-11-05', 'capabilities': {},
-                                       'clientInfo': {'name': 'isolated-regression', 'version': '1'}})
-                    server.stdin.write(json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}) + '\n')
-                    server.stdin.flush()
-                    result = rpc('tools/call', {'name': 'haft_query', 'arguments':
-                                 arguments})
-                    assert not result.get('isError'), result
-                    text = '\n'.join(c['text'] for c in result['content'] if c['type'] == 'text')
-                    return text
-                finally:
-                    server.terminate()
-                    server.wait(timeout=10)
+        def query_local(arguments):
+            return query(binary, repo, env, arguments)
 
         def read(ref):
-            return json.loads(query({'action': 'related', 'artifact_ref': ref}))['artifact']
+            return read_decision(binary, repo, env, ref)
 
         def current(ref):
             a = read(ref)
@@ -186,7 +211,7 @@ def fixture(binary, *, expected_sha256=PIN):
         assert read(old) == terminal and current(new) == successor
         link(new, old, ok=False)  # terminal/noncurrent successor
         assert read(old) == terminal and current(new) == successor
-        listing = query({'action': 'list', 'kind': 'DecisionRecord', 'limit': 100})
+        listing = query_local({'action': 'list', 'kind': 'DecisionRecord', 'limit': 100})
         listed_ids = re.findall(r'^[0-9]+\. .*`(dec-[A-Za-z0-9-]+)`', listing, re.MULTILINE)
         assert sorted(listed_ids) == sorted([old, new]), listing
         print('PASS released fixture: exact IDs', old, new, 'terminal/current lineage; rejected requests unchanged')

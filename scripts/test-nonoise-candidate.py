@@ -8,6 +8,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('candidate', Path(__file__).with_name('smoke-nonoise-candidate.py'))
 c = importlib.util.module_from_spec(spec)
@@ -97,12 +98,43 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(fixture.PIN, pin)
         self.assertEqual(fixture.fixture.__kwdefaults__['expected_sha256'], pin)
 
+    def test_shared_query_handles_buffered_notifications_and_partial_lines(self):
+        spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-decision-supersession.py'))
+        fixture = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixture)
+        # A local fake stdio peer sends a notification and partial response in
+        # one write: bytes already read must survive the next selector cycle.
+        peer = """
+import json, os, sys
+for line in sys.stdin.buffer:
+    request = json.loads(line)
+    if 'id' not in request:
+        continue
+    result = {} if request['method'] == 'initialize' else {'content': [{'type': 'text', 'text': 'exact fixture result'}]}
+    response = json.dumps({'jsonrpc': '2.0', 'id': request['id'], 'result': result}).encode() + b'\\n'
+    os.write(1, b'{"jsonrpc":"2.0","method":"notifications/message"}\\n' + response[:7])
+    os.write(1, response[7:])
+"""
+        popen = subprocess.Popen
+        def start_peer(*args, **kwargs):
+            return popen([sys.executable, '-c', peer], **kwargs)
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(fixture.subprocess, 'Popen', side_effect=start_peer):
+                self.assertEqual(fixture.query(Path('/unused'), Path(tmp), {},
+                                               {'action': 'related', 'artifact_ref': 'dec-fixture'}),
+                                 'exact fixture result')
+
     def test_workflow_boundaries(self):
         text = (Path(__file__).resolve().parents[1] / '.github/workflows/nonoise-candidate.yml').read_text()
         for forbidden in ('workflow_dispatch', 'contents: write', 'secrets.', 'github.token',
                           'GH_TOKEN', 'gh release', '--recursive', 'submodules: true'):
             self.assertNotIn(forbidden, text)
         self.assertLess(text.index('go test ./internal/cli'), text.index('- name: Build native candidate'))
+        self.assertEqual(text.count('uses: actions/setup-python@v6'), 2)
+        self.assertEqual(text.count("python-version: '3.12'"), 2)
+        self.assertIn('COPYFILE_DISABLE=1 tar czf', text)
+        self.assertLess(text.index('go test ./internal/artifact'), text.index('- name: Build native candidate'))
+        self.assertIn("-run '^TestMaintenanceJudgmentReplacementRecommendations$'", text)
         for required in ('-count=1', 'Test(DecisionSupersessionRouting', 'ArtifactCreateCLI',
                          'DispatchToolRejectsMCPBinding', 'branches: [ci/nonoise2-release-candidate]', 'contents: read',
                          'ubuntu-latest', 'ubuntu-24.04-arm', 'macos-latest',

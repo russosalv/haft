@@ -43,10 +43,13 @@ def extract(archive, target, sidecar_only=False):
 
 
 def smoke(binary, prior, sha):
+    spec = importlib.util.spec_from_file_location('supersession', Path(__file__).with_name('test-decision-supersession.py'))
+    fixture = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fixture)
     assert re.fullmatch('[0-9a-f]{40}', sha)
     assert binary.is_absolute() and prior.is_absolute()
     with tempfile.TemporaryDirectory(prefix='haft-candidate-') as tmp:
-        base = Path(tmp)
+        base = Path(tmp).resolve()
         env = {'PATH': '/usr/bin:/bin', 'HOME': str(base / 'home'),
                'XDG_CONFIG_HOME': str(base / 'config'), 'XDG_CACHE_HOME': str(base / 'cache'),
                'XDG_DATA_HOME': str(base / 'data'), 'TMPDIR': str(base),
@@ -88,17 +91,20 @@ def smoke(binary, prior, sha):
                 inp = base / 'old.json'
                 inp.write_text(json.dumps(payload))
                 record = json.loads(run(prior, repo, 'artifact', 'create', 'decision.decide', '--input-file', str(inp), '--json'))
+                old = record['id']
+                initial = fixture.read_decision(prior, repo, env, old)
+                assert initial['status'] in ('active', 'refresh_due'), initial
+                assert 'Preserved old decision' in json.dumps(initial), initial
+                assert 'Disposable upgrade fixture' in json.dumps(initial), initial
                 records = repo / '.haft/decisions'
                 before = {p.name: p.read_bytes() for p in records.glob('*.md')}
                 assert len(before) == 1 and any(record['id'] in n for n in before)
                 run(binary, repo, 'init', '--local', '--claude', '--codex')
+                assert fixture.read_decision(binary, repo, env, old) == initial
                 assert {p.name: p.read_bytes() for p in records.glob('*.md')} == before
             skills(repo)
     # Reuse the exact existing parser and full create/failure/link/retry fixture.
     # This module instance is candidate-only; the released fixture's pinned default is unchanged.
-    spec = importlib.util.spec_from_file_location('supersession', Path(__file__).with_name('test-decision-supersession.py'))
-    fixture = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(fixture)
     fixture.static_checks()
     fixture.fixture(binary, expected_sha256=digest(binary))
     print('PASS native candidate', sha, VERSION, digest(binary))
@@ -119,7 +125,7 @@ def main():
         extract(d / a.asset, Path.cwd(), sidecar_only=True)
     elif a.mode == 'package':
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)
+            target = Path(tmp).resolve()
             extract(d / a.asset, target)
             assert {x.name for x in target.iterdir()} == {'haft', 'runtimes', 'README.md', 'LICENSE', 'CHANGELOG.md'}
             assert os.access(target / 'haft', os.X_OK)

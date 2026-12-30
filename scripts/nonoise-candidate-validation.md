@@ -2,8 +2,9 @@
 
 Prepared on `ci/nonoise2-release-candidate`, starting at
 `d5895f1d28de1c9e34f8538ce95fdc27921ef788`, for version
-`v9.1.1-nonoise.2`. No push, tag, release, network request, global installation,
-or native candidate build was performed locally.
+`v9.1.1-nonoise.2`. The original preparation performed no native build. No push, tag, release,
+network request, or global installation was performed in this hardening pass.
+Later local evidence is recorded separately below.
 
 The push-only workflow builds the exact event SHA, records its full SHA in
 `source.json`, and embeds its eight-character prefix using the existing release
@@ -60,9 +61,9 @@ manual dispatch, or default-branch change is included.
   original digest and pinned default remain unchanged.
 - `git diff --check`: passes before commit.
 
-## Evidence still required from CI
+## Original preparation limitations (historical)
 
-Go is unavailable on this worktree's PATH. No native build, prior release download/checksum,
+At original preparation, Go was unavailable on this worktree's PATH. No native build, prior release download/checksum,
 actual candidate archive extraction, native CLI smoke, upgrade preservation,
 runner execution, or GitHub artifact transfer has run. The offline checks do
 not establish installed candidate readiness or release authority. CI failures
@@ -86,3 +87,50 @@ Offline unit tests, canonical/Pi static parity, YAML structure validation,
 `bash -n` for every workflow shell block, Python compilation, and whitespace
 checks pass. No local network request, global configuration change, or live
 project-memory mutation was used for this integration.
+
+## Final scoped integration and hardening (2026-12-30)
+
+Maintenance recommendation-only fix `af67510` was cherry-picked locally as
+`588bf4c`. It replaces blocked MCP supersede suggestions with the operator-request-only
+h-decide create-first procedure; its focused regression is now run before the
+native build on every matrix entry. No runtime binding semantics changed.
+
+Both jobs install Python 3.12 with `actions/setup-python@v6`, including the
+aggregate job. The standard runner labels remain exactly `ubuntu-latest`,
+`ubuntu-24.04-arm`, and `macos-latest`; no larger or paid runner label was added.
+Availability and billing were not queried remotely during this offline pass.
+Packaging sets `COPYFILE_DISABLE=1` for tar on macOS. Both smoke fixtures resolve
+temporary roots, and package extraction resolves its target, collapsing macOS
+`/var` aliases before CLI project-root checks. Strict archive member validation
+is unchanged. The operator supplied independent prior ARM64 Linux/Darwin evidence:
+checksums verified, eight regular/directory members, actual sidecar present,
+no links. This pass did not download or independently recheck those archives.
+
+The upgrade smoke reuses the supported exact-ID read-only
+`haft_query(action="related", artifact_ref=<old ID>)` parser from the existing
+fixture. It validates the old DecisionRecord's exact ID, kind, current status,
+fixture title and problem content before candidate init, then requires equality
+of the entire returned ledger record after init, alongside unchanged Markdown
+bytes and count. No volatile fields are excluded. The shared stdio reader now
+uses raw bounded reads with a retained newline buffer and monotonic deadline,
+avoiding text-buffer/select disagreement without adding a protocol surface.
+The fresh fixture retains actual create/reject/link/retry checks and exactly
+two records; the released `.1` default SHA256 pin is unchanged.
+
+The operator reported a preliminary real Linux build of `5c7d3acc` passing
+old/fresh init and the fixture. The strengthened scripts were also exercised
+locally against that existing binary, with isolated disposable HOME/XDG and
+repositories. That binary predates the maintenance cherry-pick and final
+hardening commit: its runtime results are not final-SHA readiness evidence.
+The final candidate still requires native matrix builds, macOS execution,
+archive smoke, and artifact-transfer evidence at its exact source SHA.
+
+Offline checks in this pass: eight candidate unit tests (including a synthetic
+stdio peer for buffered notifications and partial responses), canonical/Pi static
+routing parity, workflow YAML structure, every shell block's `bash -n`, Python
+compilation, unchanged fixed pin, and `git diff --check`. The exact targeted
+maintenance Go test passed against this integrated source using the supplied
+Go 1.25.8 toolchain and predownloaded sibling module cache, isolated temporary
+build cache, `GOTOOLCHAIN=local`, `GOPROXY=off`, and `GOSUMDB=off`.
+No real project `.haft`, user configuration, credentials, or remote writes were
+used. This is build-only candidate preparation, with no tag or release authority.

@@ -51,6 +51,9 @@ jobs:
           test "$(uname -s | tr '[:upper:]' '[:lower:]')" = "$GOOS"
           test "$(awk '/^go / {print $2}' go.mod)" = 1.25.8
           git submodule update --init -- data/FPF
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -61,6 +64,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           go test ./internal/cli -count=1 -run 'Test(DecisionSupersessionRouting|RunDecisionSupersede|DecisionSupersedeCommand|HDecideSkill|DecisionArtifactCreate|DecisionOperatorRequest|ArtifactCommandHasNoDecisionResumeSurface|NonManualDecisionRecordWrites|DispatchToolRejectsMCPBinding|MCPBindingGate|BindingSurfaceInventory|AuthorityBoundaryCarrier|ArtifactCreateCLI|ManualDecisionBindingInput|CurrentStandardSkillProjections|CurrentSkillRewriteRegistry)'
+          go test ./internal/artifact -count=1 -run '^TestMaintenanceJudgmentReplacementRecommendations$'
           python3 scripts/test-decision-supersession.py
           python3 scripts/test-nonoise-candidate.py
       - name: Build native candidate
@@ -86,7 +90,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar czf "_dist/$ASSET" haft runtimes README.md LICENSE CHANGELOG.md
+          COPYFILE_DISABLE=1 tar czf "_dist/$ASSET" haft runtimes README.md LICENSE CHANGELOG.md
           python3 scripts/smoke-nonoise-candidate.py package --directory _dist --asset "$ASSET" --sha "$CANDIDATE_SHA" --prior "$PWD/_prior/prior/haft"
           mv _dist/checksums.txt "_dist/$ASSET.sha256"
       - uses: actions/upload-artifact@v4
@@ -104,6 +108,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           submodules: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
           pattern: candidate-*

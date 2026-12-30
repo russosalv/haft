@@ -38,9 +38,10 @@ def static_checks():
     print('PASS static canonical/Pi routing parity')
 
 
-def fixture(binary):
+def fixture(binary, *, expected_sha256=PIN):
     assert binary.is_absolute() and binary.is_file()
-    assert hashlib.sha256(binary.read_bytes()).hexdigest() == PIN, 'wrong binary'
+    assert re.fullmatch(r'[0-9a-f]{64}', expected_sha256), 'invalid expected digest'
+    assert hashlib.sha256(binary.read_bytes()).hexdigest() == expected_sha256, 'wrong binary'
     with tempfile.TemporaryDirectory(prefix='haft-supersession-') as tmp:
         base = Path(tmp)
         repo = base / 'repo'

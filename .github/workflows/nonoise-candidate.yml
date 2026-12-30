@@ -1,0 +1,115 @@
+name: NONoise build-only candidate
+
+on:
+  push:
+    branches: [ci/nonoise2-release-candidate]
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 9.1.1-nonoise.2
+  PRIOR: v9.1.1-nonoise.1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            os: linux
+            arch: amd64
+            machine: x86_64
+          - runner: ubuntu-24.04-arm
+            os: linux
+            arch: arm64
+            machine: aarch64
+          - runner: macos-latest
+            os: darwin
+            arch: arm64
+            machine: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      CGO_ENABLED: '1'
+      GOOS: ${{ matrix.os }}
+      GOARCH: ${{ matrix.arch }}
+      ASSET: haft-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
+      CANDIDATE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Check exact source and native architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(uname -m)" = '${{ matrix.machine }}'
+          test "$(uname -s | tr '[:upper:]' '[:lower:]')" = "$GOOS"
+          test "$(awk '/^go / {print $2}' go.mod)" = 1.25.8
+          git submodule update --init -- data/FPF
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Build native candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(go env GOHOSTARCH)" = "$GOARCH"
+          test "$(go env CGO_ENABLED)" = 1
+          test "$(go env GOVERSION)" = go1.25.8
+          go build -trimpath \
+            -ldflags "-s -w -X github.com/m0n0x41d/haft/internal/cli.Version=$VERSION -X github.com/m0n0x41d/haft/internal/cli.Commit=${CANDIDATE_SHA:0:8} -X github.com/m0n0x41d/haft/internal/cli.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -o haft ./cmd/haft/
+      - name: Verify own published prior archive and reuse only sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir _prior _dist
+          base="https://github.com/russosalv/haft/releases/download/$PRIOR"
+          curl --fail --location --retry 3 "$base/$ASSET" -o "_prior/$ASSET"
+          curl --fail --location --retry 3 "$base/checksums.txt" -o _prior/checksums.txt
+          python3 scripts/smoke-nonoise-candidate.py sidecar --directory _prior --asset "$ASSET"
+      - name: Package and smoke extracted native candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar czf "_dist/$ASSET" haft runtimes README.md LICENSE CHANGELOG.md
+          python3 scripts/smoke-nonoise-candidate.py package --directory _dist --asset "$ASSET" --sha "$CANDIDATE_SHA" --prior "$PWD/_prior/prior/haft"
+          mv _dist/checksums.txt "_dist/$ASSET.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.os }}-${{ matrix.arch }}
+          path: _dist/*
+          if-no-files-found: error
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-*
+          merge-multiple: true
+          path: _bundle
+      - name: Verify all assets and write candidate manifest
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: python3 scripts/smoke-nonoise-candidate.py manifest --directory _bundle --sha "$CANDIDATE_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nonoise2-candidate-bundle
+          path: |
+            _bundle/*.tar.gz
+            _bundle/checksums.txt
+            _bundle/source.json
+          if-no-files-found: error

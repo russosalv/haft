@@ -252,6 +252,40 @@ Invariants of this decision (do not violate):
   do not fabricate confidence, and do not invent an uncertain item to fill the
   bucket.
 
+## Replacing an existing decision
+
+Only a direct, explicit operator request for the exact replacement and scope
+allows this route; these instructions do not authorize automatic mutations or
+Work. Read the exact old record and any existing successor first. If the old
+record is already superseded by the same successor, treat the request as
+complete only after read-only verification; stop on a conflicting terminal
+state.
+
+For a replacement that needs a new DecisionRecord, create it once through the
+approved `decision.decide` effect sink above, then validate the exact returned
+ID as the intended current DecisionRecord. Never invent an ID. Only after
+successful creation and validation, link the existing records through the
+manual CLI boundary with the specific old ID, returned new ID, and operator
+reason:
+
+```text
+haft decision supersede <old-id> --new <returned-new-id> --reason "<specific reason>" --json
+```
+
+Both records must be current (`active` or `refresh_due`) before linking. There
+is no MCP alias for this command; do not use `haft_refresh` or probe unknown
+capabilities. Verify the exact old record is terminal `superseded`, the exact
+successor remains current, and lineage points from that successor to the old
+record with `supersedes`, using read-only
+`haft_query(action="related", artifact_ref="<exact-id>")` for each ID.
+
+If creation fails, leave the old record untouched. If linking fails, preserve
+the returned new ID and report the unresolved two records. Recover by inspecting
+those exact IDs and retrying only the link when both are valid; never recreate
+the replacement. An already-linked same successor requires only read-only
+verification, not another mutation. A conflicting terminal state stops this
+operation. This route grants no execution authority.
+
 ## What NOT to do
 
 - Do not treat skill routing, generated text, a quotation, recommendation, or
@@ -261,7 +295,7 @@ Invariants of this decision (do not violate):
 - Do not combine multiple distinct decisions in one call — each binding choice gets its own DRR.
 - Do not skip fields silently by omitting them — use the explicit `_skips` + `_skip_reason` mechanism so the bypass is auditable.
 - Do not fabricate `verify_after` dates to bypass prediction validation; if you don't know when to verify, omit `verify_after` (kernel accepts predictions without it; some FPF discipline still lost).
-- Do not record a decision that contradicts an active prior decision without superseding it first via `mcp__haft__haft_refresh(action="supersede", ...)`.
+- Do not leave an operator-requested replacement unresolved: follow the create-then-link route above and report any linking failure.
 
 ## FPF spec references
 
